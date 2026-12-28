@@ -2582,6 +2582,29 @@ function avisoHoja(){
   estadoSync("err", "La hoja tiene el código viejo. Andá a Conexión, copiá el código y pegalo en Apps Script.");
   avisar("Falta actualizar el código de la hoja. Mientras tanto sincroniza cada 12 segundos.");
 }
+/* enlace directo desde el dashboard general: #p/GT/ID abre el registro en ese pedido */
+var DESTINO = null;
+try{ var mDest = /^#p\/(GT|CR|NI)\/([^\/]*)(?:\/([^\/]*))?(?:\/([^\/]*))?$/.exec(location.hash || "");
+  if(mDest) DESTINO = { pais:mDest[1], id:decodeURIComponent(mDest[2]), linea:decodeURIComponent(mDest[3] || ""), texto:decodeURIComponent(mDest[4] || "") }; }catch(e){}
+function abrirDestino(){
+  if(!DESTINO || PAIS !== DESTINO.pais) return;
+  var d = DESTINO, p = d.id ? vivos().filter(function(x){ return String(x.id) === d.id; })[0] : null;
+  if(d.id && !p) return;
+  if(!d.id && !vivos().length) return;
+  DESTINO = null;
+  ["fLinea","fPlan","fEnt","fMant","fCompra","fEstado"].forEach(function(id){ var s = document.getElementById(id); if(s) s.value = ""; });
+  if(!p){   /* #p/GT//LINEA/EQUIPO deja el registro filtrado */
+    document.getElementById("buscar").value = d.texto; pintarTabla();
+    document.getElementById("fLinea").value = d.linea; if(document.getElementById("fLinea").selectedIndex < 0) document.getElementById("fLinea").value = "";
+    irA("tabla"); return;
+  }
+  document.getElementById("buscar").value = p.ticket || p.material || p.descripcion || "";
+  irA("tabla");
+  setTimeout(function(){
+    var b = [].slice.call(document.querySelectorAll("#tabla [data-ed]")).filter(function(x){ return x.dataset.ed === String(p.id); })[0], tr = b && b.closest("tr");
+    if(tr){ tr.style.outline = "3px solid #E4002B"; tr.style.outlineOffset = "-3px"; tr.scrollIntoView({ block:"center" }); }
+  }, 60);
+}
 async function sincronizar(silencioso){
   if(!BASE.url || sincronizando) return;
   sincronizando = true;
@@ -2667,6 +2690,7 @@ async function sincronizar(silencioso){
     estadoSync("on", "Conectado · " + vivos().length + " pedidos en la hoja de " + NOMBRE_PAIS[PAIS] + " · última vez a las " + new Date().toLocaleTimeString("es"));
     if(JSON.stringify(BASE.pedidos) + JSON.stringify(BASE.alias) !== antes) pintarTodo();
     else pintarSub();
+    if(DESTINO){ abrirDestino(); if(DESTINO && DESTINO.pais === PAIS) DESTINO = null; }
   }catch(e){
     if(BASE !== base0) return;
     estadoSync("err", "No se pudo conectar con la hoja de " + NOMBRE_PAIS[PAIS] + ". Los pedidos siguen guardados en este equipo.");
@@ -4834,7 +4858,9 @@ estadoSync(BASE.url ? "" : "", BASE.url ? "Conectando…" : "Sin conectar. Los p
 pintarSub();
 estadoMateriales();
 pintarTC();
-if(BASE.url) sincronizar(true);
+if(DESTINO && DESTINO.pais !== PAIS) elegirPais(DESTINO.pais);   // cambia de país y sincroniza solo
+else if(BASE.url) sincronizar(true);
+if(DESTINO){ document.getElementById("paisPantalla").hidden = true; abrirDestino(); }
 window.addEventListener("load", function(){
   if(confAbierto) document.getElementById("gscode").textContent = document.getElementById("fuente-gs").textContent.trim();
 });
