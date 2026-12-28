@@ -2583,7 +2583,12 @@ function avisoHoja(){
   avisar("Falta actualizar el código de la hoja. Mientras tanto sincroniza cada 12 segundos.");
 }
 /* enlace directo desde el dashboard general: #p/GT/ID abre el registro en ese pedido */
-var DESTINO = null;
+var DESTINO = null, MARCADO = "";
+function marcarFila(ver){
+  if(!MARCADO) return;
+  var b = [].slice.call(document.querySelectorAll("#tabla [data-ed]")).filter(function(x){ return x.dataset.ed === MARCADO; })[0], tr = b && b.closest("tr");
+  if(tr){ tr.style.outline = "3px solid #E4002B"; tr.style.outlineOffset = "-3px"; if(ver) tr.scrollIntoView({ block:"center" }); }
+}
 try{ var mDest = /^#p\/(GT|CR|NI)\/([^\/]*)(?:\/([^\/]*))?(?:\/([^\/]*))?$/.exec(location.hash || "");
   if(mDest) DESTINO = { pais:mDest[1], id:decodeURIComponent(mDest[2]), linea:decodeURIComponent(mDest[3] || ""), texto:decodeURIComponent(mDest[4] || "") }; }catch(e){}
 function abrirDestino(){
@@ -2600,10 +2605,7 @@ function abrirDestino(){
   }
   document.getElementById("buscar").value = p.ticket || p.material || p.descripcion || "";
   irA("tabla");
-  setTimeout(function(){
-    var b = [].slice.call(document.querySelectorAll("#tabla [data-ed]")).filter(function(x){ return x.dataset.ed === String(p.id); })[0], tr = b && b.closest("tr");
-    if(tr){ tr.style.outline = "3px solid #E4002B"; tr.style.outlineOffset = "-3px"; tr.scrollIntoView({ block:"center" }); }
-  }, 60);
+  MARCADO = String(p.id); marcarFila(true);
 }
 async function sincronizar(silencioso){
   if(!BASE.url || sincronizando) return;
@@ -3515,6 +3517,7 @@ function pintarTabla(){
     + '<p class="hint" style="margin:10px 0 0"><b>' + esc(resumen) + '</b>'
     + (recorte ? ' · se muestran los primeros '+TOPE+'; el CSV se descarga completo.' : '')
     + '</p>';
+  marcarFila(false);
   var vc = document.getElementById("verCols");
   if(vc) vc.onclick = function(){ todasCols = !todasCols; pintarTabla(); };
   cont.querySelectorAll("[data-ent]").forEach(function(b){
